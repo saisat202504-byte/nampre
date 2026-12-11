@@ -5,18 +5,20 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
   'use strict';
   var St = NP.Store, T = NP.Tech;
   var $ = function (id) { return document.getElementById(id); };
-  var VIEWS = ['home', 'play', 'growth', 'calendar', 'dex'];
+  var VIEWS = ['home', 'play', 'drill', 'drillplay', 'growth', 'calendar', 'dex'];
   var modalHandler = null, modalLocked = false;
 
   function show(name) {
     VIEWS.forEach(function (v) { $('view-' + v).classList.toggle('active', v === name); });
     document.body.classList.toggle('playing', name === 'play');
+    document.body.classList.toggle('drilling', name === 'drillplay');
     document.querySelectorAll('#tabbar button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === name); });
     if (name === 'home') NP.Screens.renderHome();
+    if (name === 'drill') NP.Drill.renderMenu();
     if (name === 'growth') NP.Screens.renderGrowth();
     if (name === 'calendar') NP.Screens.renderCalendar();
     if (name === 'dex') NP.Screens.renderDex();
-    if (name !== 'play') window.scrollTo(0, 0);
+    if (name !== 'play' && name !== 'drillplay') window.scrollTo(0, 0);
   }
 
   function modal(html, handler, locked) {
@@ -93,6 +95,7 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
   function init() {
     St.load();
     NP.Game.bind();
+    NP.Drill.bind();
     document.querySelectorAll('#tabbar button').forEach(function (b) {
       b.onclick = function () { show(b.dataset.tab); };
     });

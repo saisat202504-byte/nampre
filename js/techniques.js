@@ -137,14 +137,20 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
   var ORDER = ['hiddenSingle', 'nakedSingle', 'pointing', 'boxLine', 'nakedPair', 'hiddenPair',
     'nakedTriple', 'hiddenTriple', 'xWing', 'xyWing', 'swordfish'];
 
-  var LEVELS = [
-    null,
-    { name: '入門', desc: 'ヒントの多い問題で基本に慣れる', techs: ['hiddenSingle'] },
-    { name: '初級', desc: 'シングルだけで解ける標準の問題', techs: ['nakedSingle'] },
-    { name: '中級', desc: '候補を絞り込むテクニックが必要', techs: ['pointing', 'boxLine', 'nakedPair', 'hiddenPair'] },
-    { name: '上級', desc: 'トリプルや X-Wing が必要', techs: ['nakedTriple', 'hiddenTriple', 'xWing'] },
-    { name: '達人', desc: '高度なテクニックで挑む', techs: ['xyWing', 'swordfish'] }
-  ];
+  // techs: そのレベルで新しく覚えるテクニック / drillTime: 一マス問題の制限時間（秒） / drill: 一マス問題で練習すること
+  var LEVELS = [null];
+  [
+    { desc: 'ヒントが多い問題で基本に慣れる', techs: ['hiddenSingle'], drillTime: 30, drill: 'ブロックの中で、数字が入る場所が1つだけのマスを探す' },
+    { desc: 'ヒントが少し減る', techs: [], drillTime: 40, drill: 'ブロックの中のヒドゥンシングル（空きマスが多め）' },
+    { desc: '行・列にも目を向ける', techs: [], drillTime: 50, drill: '行・列の中で、数字が入る場所が1つだけのマスを探す' },
+    { desc: 'マスに入る数字を絞り込む', techs: ['nakedSingle'], drillTime: 60, drill: 'マスに入る数字が1つしか残らないマスを探す' },
+    { desc: 'シングルだけで解ける最難関', techs: [], drillTime: 75, drill: 'ネイキッドシングルと行・列のヒドゥンシングル（空きマスが多い）' },
+    { desc: '候補を絞り込む第一歩', techs: ['pointing', 'boxLine'], drillTime: 90, drill: 'ポインティング・ボックスラインで候補を消してから決める' },
+    { desc: 'ペアで候補を絞る', techs: ['nakedPair', 'hiddenPair'], drillTime: 110, drill: 'ネイキッドペア・ヒドゥンペアで候補を消してから決める' },
+    { desc: 'トリプルで候補を絞る', techs: ['nakedTriple', 'hiddenTriple'], drillTime: 130, drill: 'ネイキッドトリプル・ヒドゥントリプルで候補を消してから決める' },
+    { desc: '盤面全体を見渡すテクニック', techs: ['xWing', 'xyWing'], drillTime: 150, drill: 'X-Wing・XY-Wing で候補を消してから決める' },
+    { desc: '最上級のテクニックに挑む', techs: ['swordfish'], drillTime: 180, drill: 'ソードフィッシュで候補を消してから決める' }
+  ].forEach(function (lv, i) { lv.name = 'Level.' + (i + 1); lv.short = 'Lv.' + (i + 1); LEVELS.push(lv); });
 
   function explainStep(step) {
     var t = TECHS[step.tech];

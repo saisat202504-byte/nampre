@@ -343,13 +343,72 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
   var BOX_FIRST = [18, 19, 20, 21, 22, 23, 24, 25, 26];
   var LINES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 
-  // 各テクニックの難易度（レベルの判定に使う）
+  // 各テクニックの段階（tier）。Level.1〜10 の判定に使う
+  //   tier1: シングル（Level.1〜5）  tier2: ポインティング等（Level.6）  tier3: ペア（Level.7）
+  //   tier4: トリプル（Level.8）     tier5: X-Wing / XY-Wing（Level.9）  tier6: ソードフィッシュ（Level.10）
   var TECH_LEVEL = {
     hiddenSingle: 1, nakedSingle: 1,
-    pointing: 3, boxLine: 3, nakedPair: 3, hiddenPair: 3,
-    nakedTriple: 4, hiddenTriple: 4, xWing: 4,
-    xyWing: 5, swordfish: 5
+    pointing: 2, boxLine: 2,
+    nakedPair: 3, hiddenPair: 3,
+    nakedTriple: 4, hiddenTriple: 4,
+    xWing: 5, xyWing: 5,
+    swordfish: 6
   };
+
+  // 候補を消すテクニックだけを探す（数字を置く手は探さない）
+  function findElimStep(values, cands) {
+    return findPointing(values, cands) ||
+      findBoxLine(values, cands) ||
+      findNakedSubset(values, cands, 2) ||
+      findHiddenSubset(values, cands, 2) ||
+      findNakedSubset(values, cands, 3) ||
+      findHiddenSubset(values, cands, 3) ||
+      findFish(values, cands, 2) ||
+      findXYWing(values, cands) ||
+      findFish(values, cands, 3);
+  }
+
+  // 指定したマスがシングルで決まるか。kind: 'box' | 'line' | 'naked' | null(どれでも)
+  function targetSingle(values, cands, target, kind) {
+    if (values[target]) return null;
+    var units = [18 + boxOf(target), rowOf(target), 9 + colOf(target)];
+    if (kind !== 'naked') {
+      var order = kind === 'box' ? [units[0]] : (kind === 'line' ? [units[1], units[2]] : units);
+      for (var i = 0; i < order.length; i++) {
+        var s = hiddenSingleAt(values, cands, order[i], target);
+        if (s) return s;
+      }
+    }
+    if (kind !== 'box' && kind !== 'line' && popcount(cands[target]) === 1) {
+      var vals = values.slice(), cc = new Array(81).fill(0);
+      cc[target] = cands[target];
+      var ns = findNakedSingle(vals, cc);
+      if (ns && ns.place.cell === target) return ns;
+    }
+    return null;
+  }
+  function hiddenSingleAt(values, cands, u, target) {
+    var cells = UNITS[u];
+    for (var d = 1; d <= 9; d++) {
+      if (!(cands[target] & bit(d))) continue;
+      var bb = bit(d), only = true;
+      for (var i = 0; i < 9; i++) {
+        var c = cells[i];
+        if (c !== target && (values[c] === d || (!values[c] && (cands[c] & bb)))) { only = false; break; }
+      }
+      if (!only) continue;
+      var others = cells.filter(function (x) { return !values[x] && x !== target; });
+      return {
+        tech: 'hiddenSingle', place: { cell: target, digit: d }, elims: [],
+        focus: [target], support: blockersFor(values, others, d, cells), unit: cells.slice(), digits: [d],
+        params: {
+          unit: u, unitName: unitName(u), unitKind: unitKind(u), cell: target, digit: d,
+          fully: others.every(function (x) { return S_seesValue(values, x, d); }), noOthers: others.length === 0
+        }
+      };
+    }
+    return null;
+  }
 
   function findStep(values, cands) {
     return findHiddenSingle(values, cands, BOX_FIRST) ||
@@ -413,6 +472,7 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
     rowOf: rowOf, colOf: colOf, boxOf: boxOf, bit: bit, digitsOf: digitsOf, popcount: popcount,
     cellName: cellName, unitName: unitName, BOX_NAMES: BOX_NAMES,
     countSolutions: countSolutions, computeCandidates: computeCandidates,
-    findStep: findStep, applyStep: applyStep, rate: rate, hintChain: hintChain, TECH_LEVEL: TECH_LEVEL
+    findStep: findStep, applyStep: applyStep, rate: rate, hintChain: hintChain, TECH_LEVEL: TECH_LEVEL,
+    findElimStep: findElimStep, targetSingle: targetSingle
   };
 })();

@@ -298,14 +298,17 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
     render();
   }
   function autoNotes() {
+    // 選択中のマスだけ、入る可能性のある数字をメモする
     if (!G || paused) return;
+    if (sel < 0) { NP.App.toast('メモを表示したいマスを選んでください'); return; }
+    if (G.values[sel]) { NP.App.toast('数字が入っているマスにはメモできません'); return; }
     var vals = G.values.map(function (v, c) { return isWrong(c) ? 0 : v; });
     var cands = S.computeCandidates(vals);
-    var changes = [];
-    for (var c = 0; c < 81; c++) {
-      if (!G.values[c] && G.notes[c] !== cands[c]) { changes.push(snap(c)); G.notes[c] = cands[c]; }
+    if (G.notes[sel] !== cands[sel]) {
+      commit([snap(sel)]);
+      G.notes[sel] = cands[sel];
+      G.autoNotes++;
     }
-    if (changes.length) { G.autoNotes++; commit(changes); }
     hint = null;
     render();
   }
@@ -507,6 +510,9 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
 
   NP.Game = {
     bind: bind, newGame: newGame, resume: resume, exit: exit, render: render,
-    renderMini: renderMini, fmtTime: fmtTime, isPlaying: function () { return !!G; }
+    renderMini: renderMini, fmtTime: fmtTime, isPlaying: function () { return !!G; },
+    // 一マス問題で盤面描画を共有する
+    buildBoard: buildBoard, paintCell: paintCell, baseClassOf: baseClassOf,
+    stepDecor: stepDecor, decorClasses: decorClasses, isSingle: isSingle, legendHtml: legendHtml
   };
 })();

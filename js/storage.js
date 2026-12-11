@@ -7,18 +7,39 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
   var INTERVALS = [3, 7, 14, 30, 60];   // 再出題までの日数
   var CLEARS_TO_UNLOCK = 3;             // 次のレベル解放に必要なクリア数
   var GOOD_MAX_MISTAKES = 3;
+  var MAX_LEVEL = 10;
 
   function blank() {
     return {
-      version: 1,
+      version: 2,
       puzzles: {},
       attempts: [],
       review: {},
-      progress: { unlocked: 1, clears: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
+      progress: { unlocked: 1, clears: {} },
       current: null,
       dex: {},
+      drill: [],
       settings: { autoClearNotes: true, showMistakes: true, highlightSame: true }
     };
+  }
+
+  // 旧バージョン（入門〜達人の5段階）の記録を Level.1〜10 に読み替える
+  var OLD_TO_NEW = { 1: 1, 2: 4, 3: 6, 4: 8, 5: 9 };
+  function migrate(d, raw) {
+    if ((d.version || 1) >= 2) return d;
+    try { localStorage.setItem(KEY + '.backup', raw); } catch (e) { /* 容量不足などは無視 */ }
+    var m = function (l) { return OLD_TO_NEW[l] || l; };
+    Object.keys(d.puzzles || {}).forEach(function (id) { d.puzzles[id].level = m(d.puzzles[id].level); });
+    (d.attempts || []).forEach(function (a) { a.level = m(a.level); });
+    if (d.current) d.current.level = m(d.current.level);
+    if (d.progress) {
+      var clears = {};
+      Object.keys(d.progress.clears || {}).forEach(function (k) { clears[m(+k)] = d.progress.clears[k]; });
+      d.progress.clears = clears;
+      d.progress.unlocked = m(d.progress.unlocked || 1);
+    }
+    d.version = 2;
+    return d;
   }
 
   var data = blank();
@@ -26,10 +47,11 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
     try {
       var raw = localStorage.getItem(KEY);
       if (raw) {
-        var parsed = JSON.parse(raw), b = blank();
+        var parsed = migrate(JSON.parse(raw), raw), b = blank();
         Object.keys(b).forEach(function (k) { if (parsed[k] === undefined) parsed[k] = b[k]; });
         parsed.settings = Object.assign(b.settings, parsed.settings);
         data = parsed;
+        save();
       }
     } catch (e) { console.warn('load failed', e); }
     return data;
@@ -84,7 +106,7 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
     var unlockedLevel = null;
     if (!a.review && isGood(a)) {
       data.progress.clears[a.level] = (data.progress.clears[a.level] || 0) + 1;
-      if (a.level === data.progress.unlocked && data.progress.unlocked < 5 &&
+      if (a.level === data.progress.unlocked && data.progress.unlocked < MAX_LEVEL &&
         data.progress.clears[a.level] >= CLEARS_TO_UNLOCK) {
         data.progress.unlocked++;
         unlockedLevel = data.progress.unlocked;
@@ -118,8 +140,41 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
     data.attempts.forEach(function (a) { m[a.date] = (m[a.date] || 0) + 1; });
     return m;
   }
+  // 一マス問題の日ごとの記録 { 'YYYY-MM-DD': { n, correct } }
+  function drillByDate() {
+    var m = {};
+    data.drill.forEach(function (r) {
+      var x = m[r.date] = m[r.date] || { n: 0, correct: 0 };
+      x.n++; if (r.correct) x.correct++;
+    });
+    return m;
+  }
+  // 実施日（ナンプレか一マス問題のどちらかをした日）
+  function activeDates() {
+    var m = {};
+    data.attempts.forEach(function (a) { m[a.date] = 1; });
+    data.drill.forEach(function (r) { m[r.date] = 1; });
+    return m;
+  }
+  function recordDrill(rec) {
+    rec.date = today();
+    rec.ts = Date.now();
+    data.drill.push(rec);
+    if (data.drill.length > 5000) data.drill.shift();
+    save();
+  }
+  function drillStats(level) {
+    var list = data.drill.filter(function (r) { return r.level === level; });
+    var correct = list.filter(function (r) { return r.correct; }).length;
+    var recent = list.slice(-10);
+    return {
+      n: list.length, correct: correct,
+      recentRate: recent.length ? Math.round(recent.filter(function (r) { return r.correct; }).length / recent.length * 100) : null
+    };
+  }
+
   function streak() {
-    var m = countsByDate(), t = today();
+    var m = activeDates(), t = today();
     var d = m[t] ? t : addDays(t, -1), n = 0;
     while (m[d]) { n++; d = addDays(d, -1); }
     // 最長記録
@@ -141,6 +196,7 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
     today: today, addDays: addDays, daysBetween: daysBetween, dateStr: dateStr,
     addPuzzle: addPuzzle, recordClear: recordClear, dueReviews: dueReviews, upcomingReviews: upcomingReviews,
     countsByDate: countsByDate, streak: streak, recordDex: recordDex, isGood: isGood,
-    INTERVALS: INTERVALS, CLEARS_TO_UNLOCK: CLEARS_TO_UNLOCK, GOOD_MAX_MISTAKES: GOOD_MAX_MISTAKES
+    drillByDate: drillByDate, activeDates: activeDates, recordDrill: recordDrill, drillStats: drillStats,
+    MAX_LEVEL: MAX_LEVEL, INTERVALS: INTERVALS, CLEARS_TO_UNLOCK: CLEARS_TO_UNLOCK, GOOD_MAX_MISTAKES: GOOD_MAX_MISTAKES
   };
 })();

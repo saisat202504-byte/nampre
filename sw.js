@@ -1,8 +1,8 @@
 /* オフライン対応：アプリのファイルをキャッシュ */
-var CACHE = 'numpre-v1';
+var CACHE = 'numpre-v2';
 var FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/solver.js', 'js/generator.js', 'js/techniques.js', 'js/storage.js', 'js/game.js', 'js/screens.js', 'js/app.js',
+  'js/solver.js', 'js/generator.js', 'js/techniques.js', 'js/storage.js', 'js/game.js', 'js/drill.js', 'js/screens.js', 'js/app.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 self.addEventListener('install', function (e) {

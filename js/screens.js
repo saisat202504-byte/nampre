@@ -29,12 +29,14 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
       '<div class="stat"><div class="v num">' + total + '<small>問</small></div><div class="k">累計</div></div></div>';
 
     // 直近7日
+    var active = St.activeDates(), drills = St.drillByDate();
     html += '<div class="card"><h2>この1週間</h2><div class="week-dots">';
     for (var i = 6; i >= 0; i--) {
       var ds = St.addDays(t, -i), p = ds.split('-').map(Number), wd = new Date(p[0], p[1] - 1, p[2]).getDay();
-      html += '<div>' + WD[wd] + '<span class="' + (counts[ds] ? 'on' : '') + (i === 0 ? ' today' : '') + '">' + (counts[ds] || '') + '</span></div>';
+      html += '<div>' + WD[wd] + '<span class="' + (active[ds] ? 'on' : '') + (i === 0 ? ' today' : '') + '">' + (counts[ds] || (active[ds] ? '✓' : '')) + '</span></div>';
     }
-    html += '</div>' + (st.playedToday ? '' : '<div class="muted" style="margin-top:10px">今日はまだ解いていません。1問でも続けると連続記録が伸びます。</div>') + '</div>';
+    html += '</div>' + (st.playedToday ? (drills[t] ? '<div class="muted" style="margin-top:10px">今日の一マス問題：' + drills[t].correct + ' / ' + drills[t].n + '問正解</div>' : '')
+      : '<div class="muted" style="margin-top:10px">今日はまだ解いていません。ナンプレか一マス問題を1問でも解くと連続記録が伸びます。</div>') + '</div>';
 
     // 続きから
     if (d.current) {
@@ -64,11 +66,15 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
     html += '</div>';
 
     // レベル
+    html += '<div class="card"><h2>一マス問題</h2><div class="row"><div class="spacer" style="font-size:14px">指定された1マスの数字を制限時間内に答えて、テクニックを練習します。</div>' +
+      '<button class="btn" data-act="drill">練習する</button></div></div>';
+
     html += '<div class="card"><h2>レベル</h2>';
-    for (var L = 1; L <= 5; L++) {
+    var maxShow = Math.min(St.MAX_LEVEL, d.progress.unlocked + 1);
+    for (var L = 1; L <= maxShow; L++) {
       var lv = T.LEVELS[L], locked = L > d.progress.unlocked, clears = d.progress.clears[L] || 0;
       var prog = '';
-      if (!locked && L === d.progress.unlocked && L < 5) {
+      if (!locked && L === d.progress.unlocked && L < St.MAX_LEVEL) {
         prog = '<div class="bar"><i style="width:' + Math.min(100, clears / St.CLEARS_TO_UNLOCK * 100) + '%"></i></div>' +
           '<div class="muted" style="margin-top:3px">次のレベル解放まで ' + clears + ' / ' + St.CLEARS_TO_UNLOCK + '</div>';
       } else if (!locked) {
@@ -80,7 +86,8 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
         '<div class="info"><div class="title">' + lv.name + '</div><div class="desc">' + lv.desc + '</div>' + prog + '</div>' +
         '<button class="btn' + (L === d.progress.unlocked ? ' primary' : '') + '" data-act="new" data-level="' + L + '"' + (locked ? ' disabled' : '') + '>解く</button></div>';
     }
-    html += '<div class="muted" style="margin-top:8px">ヒントなし・ミス' + St.GOOD_MAX_MISTAKES + '回以内で' + St.CLEARS_TO_UNLOCK + '問クリアすると、次のレベルが解放されます。</div></div>';
+    html += '<div class="muted" style="margin-top:8px">ヒントなし・ミス' + St.GOOD_MAX_MISTAKES + '回以内で' + St.CLEARS_TO_UNLOCK + '問クリアすると、次のレベルが解放されます。' +
+      (maxShow < St.MAX_LEVEL ? '（全' + St.MAX_LEVEL + 'レベル）' : '') + '</div></div>';
 
     var v = $('view-home');
     v.innerHTML = html;
@@ -91,6 +98,7 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
       if (b.dataset.act === 'resume') NP.Game.resume();
       else if (b.dataset.act === 'review') NP.App.startReview(b.dataset.id);
       else if (b.dataset.act === 'new') NP.App.startNew(+b.dataset.level);
+      else if (b.dataset.act === 'drill') NP.App.show('drill');
     };
   }
 
@@ -124,10 +132,11 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
 
     if (res.unlockedLevel) {
       var nl = T.LEVELS[res.unlockedLevel];
-      html += '<div class="banner"><b>「' + nl.name + '」が解放されました！</b><br>次のレベルで覚えるテクニック：' +
-        nl.techs.map(function (k) { return T.TECHS[k].name; }).join('、') +
-        '<br><span class="muted">詰まったらヒントで解説が見られます。図鑑にも登録されます。</span></div>';
-    } else if (!a.review && a.level === St.data.progress.unlocked && a.level < 5) {
+      html += '<div class="banner"><b>「' + nl.name + '」が解放されました！</b><br>' +
+        (nl.techs.length ? '新しく覚えるテクニック：' + nl.techs.map(function (k) { return T.TECHS[k].name; }).join('、')
+          : nl.desc) +
+        '<br><span class="muted">一マス問題で先に練習できます。詰まったらヒントで解説も見られます。</span></div>';
+    } else if (!a.review && a.level === St.data.progress.unlocked && a.level < St.MAX_LEVEL) {
       var cl = St.data.progress.clears[a.level] || 0;
       html += '<div class="banner">' + (St.isGood(a) ? '解放条件を達成！' : 'ヒントなし・ミス' + St.GOOD_MAX_MISTAKES + '回以内でクリアすると解放条件にカウントされます。') +
         ' 次のレベルまで <b>' + cl + ' / ' + St.CLEARS_TO_UNLOCK + '</b></div>';
@@ -188,9 +197,23 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
       '<div class="stat"><div class="v num">' + reviews + '<small>問</small></div><div class="k">復習クリア</div></div>' +
       '<div class="stat"><div class="v num">' + (avgImp == null ? '--' : avgImp + '<small>%</small>') + '</div><div class="k">復習での平均短縮</div></div></div>';
 
-    html += '<div class="card"><h2>タイムの推移</h2><div class="seg" id="g-seg">';
-    for (var L = 1; L <= 5; L++) html += '<button data-l="' + L + '" class="' + (L === growthLevel ? 'active' : '') + '">' + T.LEVELS[L].name + '</button>';
+    html += '<div class="card"><h2>タイムの推移</h2><div class="seg seg-10" id="g-seg">';
+    for (var L = 1; L <= St.MAX_LEVEL; L++) html += '<button data-l="' + L + '" class="' + (L === growthLevel ? 'active' : '') + '">' + T.LEVELS[L].short + '</button>';
     html += '</div><div class="chart">' + timeChart(d.attempts.filter(function (a) { return a.level === growthLevel; }).slice(-20)) + '</div></div>';
+
+    // 一マス問題の正答率
+    html += '<div class="card"><h2>一マス問題の正答率</h2>';
+    var anyDrill = false;
+    for (L = 1; L <= St.MAX_LEVEL; L++) {
+      var ds = St.drillStats(L);
+      if (!ds.n) continue;
+      anyDrill = true;
+      var rate = Math.round(ds.correct / ds.n * 100);
+      html += '<div class="drill-stat"><span class="chip">' + T.LEVELS[L].name + '</span><div class="spacer"><div class="bar"><i style="width:' + rate + '%"></i></div></div>' +
+        '<span class="num"><b>' + rate + '%</b></span><span class="muted num">' + ds.correct + '/' + ds.n + '</span></div>';
+    }
+    if (!anyDrill) html += '<div class="muted">一マス問題を解くと、レベルごとの正答率が表示されます。</div>';
+    html += '</div>';
 
     html += '<div class="card"><h2>同じ問題での成長</h2>';
     if (!multi.length) html += '<div class="muted">復習で同じ問題を2回以上解くと、ここにタイムの変化が表示されます。</div>';
@@ -240,17 +263,23 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
   function renderCalendar() {
     var now = St.now();
     if (calY == null) { calY = now.getFullYear(); calM = now.getMonth(); }
-    var counts = St.countsByDate(), t = St.today(), st = St.streak();
+    var counts = St.countsByDate(), drills = St.drillByDate(), active = St.activeDates(), t = St.today(), st = St.streak();
     var first = new Date(calY, calM, 1), days = new Date(calY, calM + 1, 0).getDate();
     var monthPrefix = calY + '-' + (calM < 9 ? '0' : '') + (calM + 1) + '-';
-    var monthCount = 0, monthDays = 0;
-    for (var i = 1; i <= days; i++) { var c = counts[monthPrefix + (i < 10 ? '0' : '') + i]; if (c) { monthCount += c; monthDays++; } }
+    var monthCount = 0, monthDays = 0, monthDrill = 0;
+    for (var i = 1; i <= days; i++) {
+      var key = monthPrefix + (i < 10 ? '0' : '') + i;
+      if (counts[key]) monthCount += counts[key];
+      if (drills[key]) monthDrill += drills[key].n;
+      if (active[key]) monthDays++;
+    }
 
     var html = '<div class="topbar"><h1>カレンダー</h1></div>' +
       '<div class="streak-hero" style="margin-bottom:12px">' +
       '<div class="stat"><div class="v num">' + st.current + '<small>日</small></div><div class="k">連続記録</div></div>' +
-      '<div class="stat"><div class="v num">' + monthDays + '<small>日</small></div><div class="k">今月の実施日</div></div>' +
-      '<div class="stat"><div class="v num">' + monthCount + '<small>問</small></div><div class="k">今月解いた数</div></div></div>';
+      '<div class="stat"><div class="v num">' + monthDays + '<small>日</small></div><div class="k">今月の実施</div></div>' +
+      '<div class="stat"><div class="v num">' + monthCount + '<small>問</small></div><div class="k">今月ナンプレ</div></div>' +
+      '<div class="stat"><div class="v num">' + monthDrill + '<small>問</small></div><div class="k">今月一マス</div></div></div>';
 
     html += '<div class="card"><div class="cal-head"><button class="icon-btn" data-cal="-1" aria-label="前の月"><svg><use href="#i-left"/></svg></button>' +
       '<div class="m">' + calY + '年' + (calM + 1) + '月</div>' +
@@ -261,21 +290,30 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
       var ds = monthPrefix + (i < 10 ? '0' : '') + i, n = counts[ds] || 0;
       var h = n === 0 ? '' : (n === 1 ? ' h1' : (n === 2 ? ' h2' : (n <= 4 ? ' h3' : ' h4')));
       html += '<button class="d' + h + (ds === t ? ' today' : '') + (ds === picked ? ' picked' : '') + (ds > t ? ' future' : '') + '" data-day="' + ds + '">' + i +
-        (n ? '<span class="cnt">' + n + '問</span>' : '') + '</button>';
+        (n ? '<span class="cnt">' + n + '問</span>' : '') + (drills[ds] ? '<span class="drill-dot" title="一マス問題 ' + drills[ds].n + '問">◆' + drills[ds].n + '</span>' : '') + '</button>';
     }
-    html += '</div><div class="heat-legend">少<i style="background:var(--heat-0)"></i><i style="background:var(--heat-1)"></i><i style="background:var(--heat-2)"></i><i style="background:var(--heat-3)"></i><i style="background:var(--heat-4)"></i>多</div></div>';
+    html += '</div><div class="heat-legend"><span style="margin-right:auto"><b class="drill-mark">◆</b> 一マス問題の数</span>ナンプレ 少<i style="background:var(--heat-0)"></i><i style="background:var(--heat-1)"></i><i style="background:var(--heat-2)"></i><i style="background:var(--heat-3)"></i><i style="background:var(--heat-4)"></i>多</div></div>';
 
     if (picked) {
       var list = St.data.attempts.filter(function (a) { return a.date === picked; });
+      var dlist = St.data.drill.filter(function (r) { return r.date === picked; });
       html += '<div class="card"><h2>' + md(picked) + 'の記録</h2><div class="day-list">';
-      if (!list.length) html += '<div class="muted">この日の記録はありません。</div>';
+      if (!list.length && !dlist.length) html += '<div class="muted">この日の記録はありません。</div>';
       list.forEach(function (a) {
         html += '<div class="item"><span class="chip">' + T.LEVELS[a.level].name + '</span>' + (a.review ? '<span class="chip accent">復習</span>' : '') +
           '<span class="spacer"></span><span class="muted">ミス' + a.mistakes + '・ヒント' + a.hints + '</span><b class="num">' + fmt(a.timeSec) + '</b></div>';
       });
+      // 一マス問題はレベルごとにまとめて表示
+      var byLv = {};
+      dlist.forEach(function (r) { var x = byLv[r.level] = byLv[r.level] || { n: 0, c: 0 }; x.n++; if (r.correct) x.c++; });
+      Object.keys(byLv).forEach(function (L) {
+        html += '<div class="item"><span class="chip accent">一マス</span><span class="chip">' + T.LEVELS[L].name + '</span><span class="spacer"></span>' +
+          '<b class="num">' + byLv[L].c + ' / ' + byLv[L].n + '問正解</b></div>';
+      });
       html += '</div></div>';
     }
-    html += '<div class="card"><h2>これまで</h2><div class="muted">累計 ' + St.data.attempts.length + '問 ・ 実施日 ' + Object.keys(counts).length + '日 ・ 最長連続 ' + st.best + '日</div></div>';
+    html += '<div class="card"><h2>これまで</h2><div class="muted">ナンプレ 累計 ' + St.data.attempts.length + '問 ・ 一マス問題 累計 ' + St.data.drill.length + '問<br>実施日 ' +
+      Object.keys(active).length + '日 ・ 最長連続 ' + st.best + '日</div></div>';
 
     var v = $('view-calendar');
     v.innerHTML = html;
@@ -291,9 +329,10 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
   function renderDex() {
     var dex = St.data.dex, found = T.ORDER.filter(function (k) { return dex[k]; }).length;
     var html = '<div class="topbar"><h1>テクニック図鑑</h1><span class="chip accent">' + found + ' / ' + T.ORDER.length + '</span></div>' +
-      '<div class="muted" style="margin-bottom:12px">ヒントの解説で出会ったテクニックが、実際の盤面の例と一緒に登録されます。</div>';
-    for (var L = 1; L <= 5; L++) {
+      '<div class="muted" style="margin-bottom:12px">ヒントや一マス問題の解説で出会ったテクニックが、実際の盤面の例と一緒に登録されます。</div>';
+    for (var L = 1; L <= St.MAX_LEVEL; L++) {
       var lv = T.LEVELS[L];
+      if (!lv.techs.length) continue;
       html += '<div class="card"><h2>' + lv.name + 'で覚えるテクニック</h2>';
       lv.techs.forEach(function (k) {
         var t = T.TECHS[k], e = dex[k];
@@ -301,7 +340,7 @@ var NP = (typeof NP !== 'undefined') ? NP : {};
           '<div class="spacer"><div class="nm">' + t.name + '</div><div class="sh">' + t.short + '</div></div></summary><div class="body">' +
           '<p>' + t.general + '</p>' +
           (e ? '<div class="muted">あなたが出会った例（' + md(e.seenAt) + '・' + e.count + '回）</div><div class="mini-wrap"></div><p>' + esc(e.example.text) + '</p>'
-            : '<div class="muted">まだ出会っていません。' + lv.name + 'の問題で詰まったら、ヒントの解説を見てみましょう。</div>') +
+            : '<div class="muted">まだ出会っていません。' + lv.name + 'の一マス問題で練習するか、ナンプレで詰まったときにヒントの解説を見てみましょう。</div>') +
           '</div></details>';
       });
       html += '</div>';
